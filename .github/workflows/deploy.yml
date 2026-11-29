@@ -1,0 +1,124 @@
+name: Build and deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      refresh_world:
+        description: Re-scrape Wikipedia for the latest national results
+        type: boolean
+        default: false
+      rebuild_tiles:
+        description: Ignore the tile cache and rebuild everything
+        type: boolean
+        default: false
+  schedule:
+    - cron: '17 6 * * 1' # weekly: pick up newly published elections
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      REFRESH_WORLD: ${{ (github.event_name == 'schedule' || inputs.refresh_world) && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Restore raw downloads
+        uses: actions/cache@v4
+        with:
+          path: .cache/raw
+          key: raw-v1-${{ hashFiles('pipeline/**/*.sh', 'pipeline/sub/*.py') }}
+          restore-keys: raw-v1-
+
+      - name: Restore built tiles
+        id: tiles
+        if: ${{ !inputs.rebuild_tiles }}
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            public/tiles
+            public/data/us_summary.json
+            public/data/us_search.json
+            public/data/us_county_names.json
+            public/data/countries_meta.json
+            public/data/subnational
+            .cache/world/ne_admin0.json
+          key: tiles-v1-${{ hashFiles('pipeline/**') }}
+
+      - name: Install geo tools
+        if: steps.tiles.outputs.cache-hit != 'true' || env.REFRESH_WORLD == '1'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q tippecanoe gdal-bin
+          npm install -g mapshaper@0.6
+          pip install requests mwparserfromhell shapely
+
+      - name: Build data and tiles
+        if: steps.tiles.outputs.cache-hit != 'true'
+        run: bash pipeline/build_all.sh
+
+      - name: Refresh national results
+        if: steps.tiles.outputs.cache-hit == 'true' && env.REFRESH_WORLD == '1'
+        run: |
+          python3 pipeline/world/el_calendar.py
+          python3 pipeline/world/build_world.py
+
+      - name: Save built tiles
+        if: steps.tiles.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            public/tiles
+            public/data/us_summary.json
+            public/data/us_search.json
+            public/data/us_county_names.json
+            public/data/countries_meta.json
+            public/data/subnational
+            .cache/world/ne_admin0.json
+          key: tiles-v1-${{ hashFiles('pipeline/**') }}
+
+      - name: Build site
+        run: |
+          npm ci
+          npm run build
+          touch dist/.nojekyll
+          du -sh dist
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+        continue-on-error: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

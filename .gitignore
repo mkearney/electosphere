@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.cache/
+public/tiles/
+public/data/us_*.json
+public/data/countries_meta.json
+public/data/subnational/
+*.pmtiles
+*.log
+.DS_Store
+__pycache__/
