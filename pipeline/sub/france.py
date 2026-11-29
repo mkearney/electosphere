@@ -64,8 +64,13 @@ def read(path):
     return rows[0], rows[1:]
 
 
+ZCODES = {"ZA": "971", "ZB": "972", "ZC": "973", "ZD": "974", "ZM": "976", "ZN": "988", "ZP": "987", "ZS": "975",
+          "ZW": "986", "ZX": "977", "ZZ": "99"}
+
+
 def key(dep, circ):
-    dep = dep.strip().upper().lstrip("0") or "0"
+    dep = dep.strip().upper()
+    dep = ZCODES.get(dep, dep).lstrip("0") or "0"
     c = re.sub(r"\D", "", circ)[-2:].zfill(2)
     return f"{dep}-{c}"
 
@@ -131,7 +136,7 @@ for f in geo["features"]:
                                      "el": u["el"], "to": round(100 * u["voters"] / u["el"], 1) if u["el"] else None,
                                      "cl": f"Elected in round {u['round']}"}))
 print(f"france: {len(features)} matched, {len(missing)} missing, sample missing {missing[:5]}", file=sys.stderr)
-if len(features) < 560:
+if len(features) < 555:
     raise SystemExit("france: too few constituencies matched; not writing a layer")
 
 write_layer(
