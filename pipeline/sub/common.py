@@ -118,7 +118,9 @@ def write_layer(*, id, country, name, election, date, unit, features, parties, m
     used = {f["properties"]["w"] for f in out} | {k for f in out for k in [x.split(":")[0] for x in f["properties"]["top"].split("|") if x]}
     idx["layers"].append({"id": id, "country": country, "name": name, "election": election, "date": date, "unit": unit,
                           "file": f"sub_{id}.pmtiles", "minzoom": minzoom, "source": source, "source_url": source_url,
-                          "parties": {k: v for k, v in parties.items() if k in used}, "count": len(out)})
+                          "parties": dict(sorted(((k, v) for k, v in parties.items() if k in used),
+                                                 key=lambda kv: -sum(1 for f in out if f["properties"]["w"] == kv[0]))),
+                          "count": len(out)})
     idx["layers"].sort(key=lambda l: l["country"])
     json.dump(idx, open(idx_path, "w"), ensure_ascii=False, indent=1)
     s_path = os.path.join(DATA, "search.json")

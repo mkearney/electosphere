@@ -16,7 +16,7 @@
   const recent = $derived([...rows].sort((a, b) => b.e.date.localeCompare(a.e.date)).slice(0, 8));
   const closest = $derived(
     rows
-      .filter((r) => r.e.margin_pct != null && !r.c.dependent && (r.e.entries[0]?.pct ?? 0) > 0)
+      .filter((r) => r.e.margin_pct != null && r.e.margin_pct > 0 && !r.c.dependent && (r.e.entries[0]?.pct ?? 0) > 0 && r.e.entries.filter((x) => x.pct != null).length > 1)
       .sort((a, b) => (a.e.margin_pct ?? 99) - (b.e.margin_pct ?? 99))
       .slice(0, 6),
   );
