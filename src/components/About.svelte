@@ -10,8 +10,8 @@
   <h2>About Electosphere</h2>
   <p>
     Electosphere puts the most recent national election in {n} countries and territories on a single globe. In the
-    United States you can keep zooming: states, then counties, then about 164,000 precincts from the 2024 presidential
-    race.
+    United States you can look at the 2026 midterms by House district, Senate and governor race, or switch to the 2024
+    presidential race and zoom from states to counties to about 164,000 precincts.
   </p>
 
   <h3>What counts as the "main" election</h3>
@@ -27,6 +27,7 @@
   <h3>Data sources</h3>
   <ul>
     <li><b>National results:</b> parsed from the election infoboxes of English Wikipedia articles, found through Wikipedia's national electoral calendars (2015 to today). Text is CC BY-SA 4.0. Generated {data.world?.generated}.</li>
+    <li><b>US 2026 midterms:</b> House, Senate and governor results from Wikipedia's 2026 race tables and per-state results boxes (sourced to AP and state officials). District maps are the Census 2026 congressional districts, which include the mid-decade redraws. Some districts show only the winner until vote shares are published.</li>
     <li><b>US precincts (2024):</b> <a href="https://github.com/nytimes/presidential-precinct-map-2024" target="_blank" rel="noopener">The New York Times</a>, 49 states and DC. Alaska doesn't report usable precinct results, so it is shown by state house district.</li>
     <li><b>US counties (2024 and 2020):</b> <a href="https://github.com/tonmcg/US_County_Level_Election_Results_08-24" target="_blank" rel="noopener">Tony McGovern's compilation</a>. Connecticut 2020 used old counties, so its county shift isn't available.</li>
     <li><b>Boundaries:</b> <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a> (countries), <a href="https://www.census.gov/geographies/mapping-files.html" target="_blank" rel="noopener">US Census</a> cartographic boundaries and TIGER/Line.</li>

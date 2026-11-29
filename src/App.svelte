@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { app } from './lib/state.svelte';
   import { loadAll } from './lib/data';
+  import { setPalette } from './lib/colors';
   import { createMap, applyAll, writeHash, resetView, clearSelection, toggleSpin } from './lib/map';
   import Search from './components/Search.svelte';
   import Controls from './components/Controls.svelte';
@@ -16,6 +17,11 @@
   let error = $state('');
 
   onMount(async () => {
+    const pal = new URLSearchParams(location.hash.slice(1)).get('pal');
+    if (pal === 'classic' || pal === 'colorblind') {
+      setPalette(pal);
+      app.palette = pal;
+    }
     try {
       await loadAll();
       loaded = true;
@@ -28,7 +34,8 @@
 
   // Re-style the map whenever display state changes.
   $effect(() => {
-    void [app.mode, app.kind, app.opacity, app.extrude, app.bubbles];
+    setPalette(app.palette);
+    void [app.mode, app.kind, app.opacity, app.extrude, app.bubbles, app.us, app.flips];
     applyAll();
     writeHash();
   });
@@ -89,9 +96,11 @@
 </header>
 
 {#if loaded}
-  <Panel />
+  {#key app.palette}
+    <Panel />
+    <Legend />
+  {/key}
   <Controls />
-  <Legend />
   <Tooltip />
   {#if app.listOpen}<CountryTable />{/if}
   {#if app.aboutOpen}<About />{/if}

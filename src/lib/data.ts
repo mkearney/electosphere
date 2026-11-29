@@ -1,4 +1,11 @@
-import type { Country, CountryMeta, USSummary } from './types';
+import type { Country, CountryMeta, RaceProps, USSummary } from './types';
+
+export interface US2026 {
+  house: { seats: Record<string, number>; flips: number; total: number };
+  senate: { races: Record<string, number>; flips: number; total: number; states: Record<string, RaceProps> };
+  gov: { races: Record<string, number>; flips: number; total: number; states: Record<string, RaceProps> };
+  house_districts: Record<string, { name: string; w: string; m?: number; win?: string; flip: number }>;
+}
 
 const base = new URL('./', document.baseURI).href;
 export const asset = (p: string) => new URL(p, base).href;
@@ -40,6 +47,7 @@ export const data = {
   world: null as WorldData | null,
   meta: {} as Record<string, CountryMeta>,
   us: null as USSummary | null,
+  us26: null as US2026 | null,
   countyNames: {} as Record<string, string>,
   search: [] as SearchItem[],
   sub: { layers: [] } as SubnationalIndex,
@@ -57,7 +65,7 @@ export interface SearchItem {
 }
 
 export async function loadAll() {
-  const [world, meta, us, names, usSearch, sub, subSearch] = await Promise.all([
+  const [world, meta, us, names, usSearch, sub, subSearch, us26, us26Search] = await Promise.all([
     getJSON<WorldData>('data/world_elections.json', { generated: '', source: '', countries: {} }),
     getJSON<Record<string, CountryMeta>>('data/countries_meta.json', {}),
     getJSON<USSummary | null>('data/us_summary.json', null),
@@ -65,7 +73,10 @@ export async function loadAll() {
     getJSON<SearchItem[]>('data/us_search.json', []),
     getJSON<SubnationalIndex>('data/subnational/index.json', { layers: [] }),
     getJSON<SearchItem[]>('data/subnational/search.json', []),
+    getJSON<US2026 | null>('data/us2026.json', null),
+    getJSON<SearchItem[]>('data/us2026_search.json', []),
   ]);
+  data.us26 = us26;
   data.world = world;
   data.meta = meta;
   data.us = us;
@@ -74,5 +85,5 @@ export async function loadAll() {
   const countries: SearchItem[] = Object.entries(meta)
     .filter(([code]) => world.countries[code] || meta[code].type !== 'Indeterminate')
     .map(([code, m]) => ({ n: m.name, k: 'country', c: code, p: m.label, bbox: m.bbox }));
-  data.search = [...countries, ...usSearch, ...subSearch];
+  data.search = [...countries, ...usSearch, ...us26Search, ...subSearch];
 }

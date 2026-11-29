@@ -1,6 +1,6 @@
 # Electosphere
 
-A zoomable globe of election results. Every country shows its most recent national election. In the United States you can keep zooming, from states to counties to about 164,000 precincts from the 2024 presidential race. Eight more countries break down further: Canada, the United Kingdom, Germany, France, Australia and India by electoral district, Brazil by municipality, and Mexico by state.
+A zoomable globe of election results. Every country shows its most recent national election. The United States opens on the 2026 midterms, with every House district, Senate race and governor race. Switch to 2024 and you can zoom from states to counties to about 164,000 precincts from the presidential race. Eight more countries break down further: Canada, the United Kingdom, Germany, France, Australia and India by electoral district, Brazil by municipality, and Mexico by state.
 
 It's a static site. Boundaries are packed into [PMTiles](https://protomaps.com/docs/pmtiles) archives that the browser reads with HTTP range requests, so GitHub Pages can host the whole thing.
 
@@ -8,7 +8,7 @@ It's a static site. Boundaries are packed into [PMTiles](https://protomaps.com/d
 
 At the world level, each country takes the color of the party that won its main election, paler when the race was close. "Main" means the presidential race where a directly elected president runs the government, and the legislative race everywhere else. The Election control switches between the two.
 
-The color modes are Winner, Turnout (registered voters who voted), Shift (change in the US margin since 2020) and Density (US votes cast per square kilometer). There are also bubbles sized by raw vote margin, 3D extrusion by vote density, terrain, and dark, light or satellite basemaps.
+There are three palettes: Modern (the default, built for the dark globe), Classic red and blue, and a colorblind-safe purple and orange. The color modes are Winner, Turnout (registered voters who voted), Shift (change in the US margin since 2020) and Density (US votes cast per square kilometer). There are also bubbles sized by raw vote margin, 3D extrusion by vote density, terrain, and dark, light or satellite basemaps.
 
 Click anything for details: candidate photos, full results, a seat chart for parliaments, the change of power, and for the US, comparisons with the county, state and 2020. Search covers countries, US states and counties, and every district layer. The list view (press `L`) sorts every country by date, margin or turnout and exports to CSV. The URL updates as you move, so any view can be shared.
 
@@ -17,6 +17,7 @@ Click anything for details: candidate photos, full results, a seat chart for par
 | Layer | Source | License |
 | --- | --- | --- |
 | National results, all countries | English Wikipedia infoboxes, found through the national electoral calendars | CC BY-SA 4.0 |
+| US House, Senate and governors, 2026 | Wikipedia race tables and per-state results boxes (sourced to AP and state officials), Census TIGER/Line 2026 congressional districts (120th Congress maps) | CC BY-SA, public domain |
 | US precincts, 2024 | [The New York Times](https://github.com/nytimes/presidential-precinct-map-2024) (49 states and DC) | see repo |
 | US counties, 2024 and 2020 | [Tony McGovern](https://github.com/tonmcg/US_County_Level_Election_Results_08-24) | see repo |
 | US boundaries | US Census cartographic boundaries, TIGER/Line (Alaska house districts) | public domain |
@@ -31,7 +32,7 @@ Click anything for details: candidate photos, full results, a seat chart for par
 | Countries | Natural Earth | public domain |
 | Basemap | OpenFreeMap / OpenStreetMap, Esri World Imagery, AWS Terrain Tiles | various |
 
-Alaska doesn't publish usable precinct results, so it's shown by state house district. India's boundaries predate Assam's 2023 redrawing, so four Assam seats are missing, and India shows the winning party only, without vote shares. Wikipedia infoboxes list the main candidates and parties, not all of them, so shares may not add to 100.
+About 200 of the 2026 House districts, mostly in California, Texas and New York, show the winner without vote shares because Wikipedia hasn't published those numbers yet; the weekly rebuild fills them in as they appear. Gold outlines mark seats that changed party. Alaska doesn't publish usable precinct results, so it's shown by state house district. India's boundaries predate Assam's 2023 redrawing, so four Assam seats are missing, and India shows the winning party only, without vote shares. Wikipedia infoboxes list the main candidates and parties, not all of them, so shares may not add to 100.
 
 ## Running it
 

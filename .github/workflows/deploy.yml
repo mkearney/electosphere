@@ -60,6 +60,8 @@ jobs:
             public/data/us_summary.json
             public/data/us_search.json
             public/data/us_county_names.json
+            public/data/us2026.json
+            public/data/us2026_search.json
             public/data/countries_meta.json
             public/data/subnational
             .cache/world/ne_admin0.json
@@ -82,6 +84,8 @@ jobs:
         run: |
           python3 pipeline/world/el_calendar.py
           python3 pipeline/world/build_world.py
+          bash pipeline/us/build_us.sh
+          python3 pipeline/us/build_2026.py
 
       - name: Save built tiles
         if: steps.tiles.outputs.cache-hit != 'true'
@@ -92,6 +96,8 @@ jobs:
             public/data/us_summary.json
             public/data/us_search.json
             public/data/us_county_names.json
+            public/data/us2026.json
+            public/data/us2026_search.json
             public/data/countries_meta.json
             public/data/subnational
             .cache/world/ne_admin0.json

@@ -16,6 +16,8 @@ fi
 
 echo "== United States"
 bash pipeline/us/build_us.sh
+echo "== US 2026 midterms"
+python3 pipeline/us/build_2026.py || echo "WARNING: 2026 midterm build failed; skipping"
 
 echo "== district-level layers"
 rm -f public/data/subnational/index.json public/data/subnational/search.json

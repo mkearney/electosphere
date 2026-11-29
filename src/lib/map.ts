@@ -6,12 +6,12 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
 import { buildBasemap } from './basemaps';
-import { DEM, OTHER, REP } from './colors';
+import * as C from './colors';
 import { asset, data } from './data';
 import { compact, lead, num, pctPts, precinctName, shift } from './format';
 import { Z, applyState, electionFor, electionLayers, countryColor } from './layers';
 import { app, type HoverInfo } from './state.svelte';
-import type { Precinct, USUnit } from './types';
+import type { Precinct, RaceProps, USUnit } from './types';
 
 setWorkerUrl(workerUrl);
 const protocol = new Protocol({ metadata: true });
@@ -32,6 +32,7 @@ function sources(): StyleSpecification['sources'] {
     world: { type: 'vector', url: 'pmtiles://' + asset('tiles/world.pmtiles'), promoteId: undefined },
     us: { type: 'vector', url: 'pmtiles://' + asset('tiles/us.pmtiles') },
     prec: { type: 'vector', url: 'pmtiles://' + asset('tiles/us_precincts.pmtiles') },
+    us26: { type: 'vector', url: 'pmtiles://' + asset('tiles/us2026.pmtiles') },
     dem: {
       type: 'raster-dem',
       tiles: ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],
@@ -58,7 +59,7 @@ function installElectionLayers() {
   if (water && !map.getLayer('water-top')) map.addLayer({ ...(water as object), id: 'water-top' } as never, anchor);
   for (const l of above) if (!map.getLayer(l.id)) map.addLayer(l, firstSymbol);
   // put our labels above basemap labels
-  for (const id of ['us-state-labels', 'us-county-labels']) if (map.getLayer(id)) map.moveLayer(id);
+  for (const id of ['us-state-labels', 'us-county-labels', 'us26-house-labels']) if (map.getLayer(id)) map.moveLayer(id);
   applyAll();
   if (app.terrain) map.setTerrain({ source: 'dem', exaggeration: 1.4 });
 }
@@ -167,16 +168,19 @@ export function toggleSpin() {
 }
 
 // ---------------------------------------------------------------- hover / click
-type Hit = { f: MapGeoJSONFeature; level: 'country' | 'state' | 'county' | 'precinct' | 'region'; sub?: string };
+type Hit = { f: MapGeoJSONFeature; level: 'country' | 'state' | 'county' | 'precinct' | 'region' | 'race'; sub?: string };
+const raceOf = () => (app.us === 'house26' ? 'house' : app.us === 'senate26' ? 'senate' : app.us === 'gov26' ? 'gov' : null);
 
 function activeLevels(): string[] {
   const z = map.getZoom();
   const out: string[] = [];
   const usOn = app.mode !== 'turnout';
-  const precinctsOn = usOn && app.mode !== 'swing';
+  const race = raceOf();
+  if (race && usOn && z >= Z.stateIn[0] + 0.3) out.push(`us26-${race}-fill`);
+  const precinctsOn = usOn && app.mode !== 'swing' && !race;
   if (precinctsOn && z >= Z.precinctIn[0] + 0.3) out.push('us-precincts-fill');
-  if (usOn && z >= Z.countyIn[0] + 0.3) out.push('us-counties-fill');
-  else if (usOn && z >= Z.stateIn[0] + 0.3) out.push('us-states-fill');
+  if (!race && usOn && z >= Z.countyIn[0] + 0.3) out.push('us-counties-fill');
+  else if (!race && usOn && z >= Z.stateIn[0] + 0.3) out.push('us-states-fill');
   if (app.mode === 'margin' || app.mode === 'turnout')
     for (const l of data.sub.layers) if (z >= l.minzoom - 0.4) out.push(`sub-${l.id}-fill`);
   out.push('world-fill');
@@ -191,6 +195,7 @@ function pick(point: { x: number; y: number }): Hit | null {
   for (const id of layers) {
     const f = feats.find((x) => x.layer.id === id);
     if (!f) continue;
+    if (id.startsWith('us26-')) return { f, level: 'race', sub: id.split('-')[1] };
     if (id === 'us-precincts-fill') return { f, level: 'precinct' };
     if (id === 'us-counties-fill') return { f, level: 'county' };
     if (id === 'us-states-fill') return { f, level: 'state' };
@@ -200,7 +205,7 @@ function pick(point: { x: number; y: number }): Hit | null {
     }
     if (id === 'world-fill') {
       const a3 = f.properties.a3 as string;
-      if (a3 === 'USA' && layers.includes('us-states-fill')) continue;
+      if (a3 === 'USA' && layers.some((l) => l === 'us-states-fill' || l.startsWith('us26-'))) continue;
       return { f, level: 'country' };
     }
   }
@@ -212,6 +217,7 @@ const srcOf = (h: Hit) =>
     : h.level === 'county' ? { source: 'us', sourceLayer: 'counties' }
       : h.level === 'state' ? { source: 'us', sourceLayer: 'states' }
         : h.level === 'region' ? { source: `sub-${h.sub}`, sourceLayer: 'units' }
+          : h.level === 'race' ? { source: 'us26', sourceLayer: h.sub! }
           : { source: 'world', sourceLayer: 'countries' };
 
 let hovered: { source: string; sourceLayer: string; id: string | number } | null = null;
@@ -252,7 +258,7 @@ function onMove(e: { point: { x: number; y: number } }) {
 }
 
 function usBar(d: number, r: number, t: number) {
-  return t ? [{ color: DEM, frac: d / t }, { color: OTHER, frac: Math.max(0, (t - d - r) / t) }, { color: REP, frac: r / t }] : undefined;
+  return t ? [{ color: C.DEM, frac: d / t }, { color: C.OTHER, frac: Math.max(0, (t - d - r) / t) }, { color: C.REP, frac: r / t }] : undefined;
 }
 
 function hoverInfo(h: Hit): Omit<HoverInfo, 'x' | 'y'> | null {
@@ -294,6 +300,22 @@ function hoverInfo(h: Hit): Omit<HoverInfo, 'x' | 'y'> | null {
     if (p.to) lines.push({ label: 'Turnout', value: `${Number(p.to).toFixed(1)}%` });
     return { title: p.name as string, subtitle: meta ? `${meta.unit} · ${meta.election}` : '', lines };
   }
+  if (h.level === 'race') {
+    const r = p as unknown as RaceProps;
+    const label = h.sub === 'house' ? '2026 House' : h.sub === 'senate' ? '2026 Senate' : '2026 governor';
+    if (h.sub !== 'house' && !r.race) return { title: r.name, subtitle: label, lines: [{ label: `No ${h.sub === 'gov' ? 'governor' : 'Senate'} race in 2026`, value: '' }] };
+    const cands = parseCands(r.cands);
+    const lines: HoverInfo['lines'] = cands.slice(0, 3).map((c) => ({ label: c.name, value: c.pct != null ? pctPts(c.pct) : (c.name === r.win ? 'won' : ''), color: C.partyColor(c.party) }));
+    if (r.w === 'U') lines.push({ label: 'Not yet called', value: '' });
+    else if (r.m != null) lines.push({ label: 'Margin', value: `${r.w}+${r.m.toFixed(1)}` });
+    if (r.flip) lines.push({ label: 'Flipped', value: `to ${r.w === 'D' ? 'Democrats' : r.w === 'R' ? 'Republicans' : r.w}`, color: '#ffd166' });
+    return {
+      title: r.name,
+      subtitle: `${label}${r.pvi ? ' · PVI ' + r.pvi : ''}`,
+      lines,
+      bar: cands.filter((c) => c.pct != null).map((c) => ({ color: C.partyColor(c.party), frac: (c.pct ?? 0) / 100 })),
+    };
+  }
   if (h.level === 'precinct') {
     const pr = p as unknown as Precinct;
     const fips = pr.g.slice(0, 5);
@@ -303,8 +325,8 @@ function hoverInfo(h: Hit): Omit<HoverInfo, 'x' | 'y'> | null {
       title: precinctName(pr.g),
       subtitle: `Precinct · ${county}${st ? ', ' + st.st : ''}`,
       lines: [
-        { label: 'Harris', value: `${num(pr.d)} · ${pctPts((pr.d / Math.max(pr.t, 1)) * 100)}`, color: DEM },
-        { label: 'Trump', value: `${num(pr.r)} · ${pctPts((pr.r / Math.max(pr.t, 1)) * 100)}`, color: REP },
+        { label: 'Harris', value: `${num(pr.d)} · ${pctPts((pr.d / Math.max(pr.t, 1)) * 100)}`, color: C.DEM },
+        { label: 'Trump', value: `${num(pr.r)} · ${pctPts((pr.r / Math.max(pr.t, 1)) * 100)}`, color: C.REP },
         { label: 'Margin', value: lead((pr.d - pr.r) / Math.max(pr.t, 1)) },
         ...(app.mode === 'density' && pr.a ? [{ label: 'Votes / km²', value: num(pr.t / pr.a) }] : []),
       ],
@@ -314,8 +336,8 @@ function hoverInfo(h: Hit): Omit<HoverInfo, 'x' | 'y'> | null {
   const u = p as unknown as USUnit;
   const m = (u.dem - u.rep) / Math.max(u.tot, 1);
   const lines: HoverInfo['lines'] = [
-    { label: 'Harris', value: `${compact(u.dem)} · ${pctPts((u.dem / u.tot) * 100)}`, color: DEM },
-    { label: 'Trump', value: `${compact(u.rep)} · ${pctPts((u.rep / u.tot) * 100)}`, color: REP },
+    { label: 'Harris', value: `${compact(u.dem)} · ${pctPts((u.dem / u.tot) * 100)}`, color: C.DEM },
+    { label: 'Trump', value: `${compact(u.rep)} · ${pctPts((u.rep / u.tot) * 100)}`, color: C.REP },
     { label: 'Margin', value: lead(m) },
   ];
   if (app.mode === 'swing' || u.tot20) {
@@ -331,10 +353,20 @@ function hoverInfo(h: Hit): Omit<HoverInfo, 'x' | 'y'> | null {
   };
 }
 
+export function parseCands(s: string | undefined) {
+  return (s ?? '').split('|').filter(Boolean).map((x) => {
+    const [name, party, pct] = x.split('~');
+    return { name, party, pct: pct ? Number(pct) : null };
+  });
+}
+
 function onClick(e: { point: { x: number; y: number }; lngLat: { lng: number; lat: number } }) {
   stopSpin();
   const h = pick(e.point);
-  if (!h) return;
+  if (!h) {
+    window.dispatchEvent(new CustomEvent('map-empty-click'));
+    return;
+  }
   const p = h.f.properties as Record<string, unknown>;
   setSelectedFeature({ ...srcOf(h), id: h.f.id as string | number });
   if (h.level === 'country') {
@@ -351,6 +383,9 @@ function onClick(e: { point: { x: number; y: number }; lngLat: { lng: number; la
     if (map.getZoom() < 6.5) map.flyTo({ center: e.lngLat, zoom: 7, duration: 1100 });
   } else if (h.level === 'precinct') {
     app.selection = { type: 'precinct', p: { ...(p as unknown as Precinct) } };
+  } else if (h.level === 'race') {
+    app.selection = { type: 'race', race: h.sub as 'house' | 'senate' | 'gov', props: { ...(p as unknown as RaceProps) } };
+    if (h.sub === 'house' && map.getZoom() < 5.5) map.flyTo({ center: e.lngLat, zoom: 6, duration: 1100 });
   } else if (h.level === 'region') {
     app.selection = { type: 'region', country: data.sub.layers.find((l) => l.id === h.sub)?.country ?? '', layer: h.sub!, props: { ...p } };
   }
@@ -442,6 +477,8 @@ function parseHash(): HashState | null {
   if (h.get('mode')) app.mode = h.get('mode') as typeof app.mode;
   if (h.get('kind')) app.kind = h.get('kind') as typeof app.kind;
   if (h.get('base')) app.basemap = h.get('base') as typeof app.basemap;
+  if (h.get('us')) app.us = h.get('us') as typeof app.us;
+  if (h.get('pal')) app.palette = h.get('pal') as typeof app.palette;
   if (!m) return null;
   const [z, lat, lng, b, p] = m.split('/').map(Number);
   if (![z, lat, lng].every(isFinite)) return null;
@@ -456,6 +493,8 @@ export function writeHash() {
   if (app.mode !== 'margin') h.set('mode', app.mode);
   if (app.kind !== 'primary') h.set('kind', app.kind);
   if (app.basemap !== 'dark') h.set('base', app.basemap);
+  if (app.us !== 'house26') h.set('us', app.us);
+  if (app.palette !== 'modern') h.set('pal', app.palette);
   const s = app.selection;
   if (s?.type === 'country') h.set('sel', `c:${s.code}`);
   if (s?.type === 'state') h.set('sel', `s:${s.st}`);

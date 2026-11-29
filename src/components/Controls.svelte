@@ -1,7 +1,8 @@
 <script lang="ts">
   import { app } from '../lib/state.svelte';
   import { setBasemap, setTerrain, setExtrude } from '../lib/map';
-  import type { Mode, Kind, Basemap } from '../lib/types';
+  import type { Mode, Kind, Basemap, USView } from '../lib/types';
+  import { PALETTES, setPalette, type PaletteName } from '../lib/colors';
 
   let open = $state(typeof window !== 'undefined' ? window.innerWidth > 700 : true);
 
@@ -16,6 +17,16 @@
     { id: 'exec', label: 'President', hint: 'Latest presidential / head-of-state election' },
     { id: 'leg', label: 'Legislature', hint: 'Latest parliamentary / lower-house election' },
   ];
+  const usViews: { id: USView; label: string; hint: string }[] = [
+    { id: 'house26', label: 'House ’26', hint: '2026 midterms: House results by congressional district' },
+    { id: 'senate26', label: 'Senate ’26', hint: '2026 midterms: Senate races by state' },
+    { id: 'gov26', label: 'Gov ’26', hint: '2026 governor races by state' },
+    { id: 'pres24', label: 'Pres ’24', hint: '2024 presidential: states, counties and precincts' },
+  ];
+  function pickMode(m: Mode) {
+    if ((m === 'swing' || m === 'density') && app.us !== 'pres24') app.us = 'pres24';
+    app.mode = m;
+  }
   const bases: { id: Basemap; label: string }[] = [
     { id: 'dark', label: 'Dark' },
     { id: 'light', label: 'Light' },
@@ -33,12 +44,20 @@
       <div class="label">Color by</div>
       <div class="seg">
         {#each modes as m}
-          <button class:on={app.mode === m.id} title={m.hint} onclick={() => (app.mode = m.id)}>{m.label}</button>
+          <button class:on={app.mode === m.id} title={m.hint} onclick={() => pickMode(m.id)}>{m.label}</button>
         {/each}
       </div>
     </div>
     <div class="group">
-      <div class="label">Election</div>
+      <div class="label">United States</div>
+      <div class="seg">
+        {#each usViews as u}
+          <button class:on={app.us === u.id} title={u.hint} onclick={() => { app.us = u.id; if (u.id !== 'pres24' && (app.mode === 'swing' || app.mode === 'density')) app.mode = 'margin'; }}>{u.label}</button>
+        {/each}
+      </div>
+    </div>
+    <div class="group">
+      <div class="label">Other countries</div>
       <div class="seg">
         {#each kinds as k}
           <button class:on={app.kind === k.id} title={k.hint} onclick={() => (app.kind = k.id)}>{k.label}</button>
@@ -54,9 +73,20 @@
       </div>
     </div>
     <div class="group toggles">
-      <label title="Extrude US counties and precincts by vote density"><input type="checkbox" checked={app.extrude} onchange={(e) => setExtrude(e.currentTarget.checked)} /> 3D votes</label>
-      <label title="Bubbles sized by raw vote margin (US)"><input type="checkbox" bind:checked={app.bubbles} /> Bubbles</label>
+      {#if app.us === 'pres24'}<label title="Extrude US counties and precincts by vote density"><input type="checkbox" checked={app.extrude} onchange={(e) => setExtrude(e.currentTarget.checked)} /> 3D votes</label>
+      <label title="Bubbles sized by raw vote margin (US)"><input type="checkbox" bind:checked={app.bubbles} /> Bubbles</label>{/if}
+      {#if app.us !== 'pres24'}<label title="Gold outline on seats that changed party"><input type="checkbox" bind:checked={app.flips} /> Flips</label>{/if}
       <label title="3D terrain"><input type="checkbox" checked={app.terrain} onchange={(e) => setTerrain(e.currentTarget.checked)} /> Terrain</label>
+    </div>
+    <div class="group">
+      <div class="label">Colors</div>
+      <div class="seg">
+        {#each Object.entries(PALETTES) as [id, p]}
+          <button class:on={app.palette === id} onclick={() => { setPalette(id as PaletteName); app.palette = id as PaletteName; }}>
+            <i class="sw" style:background="linear-gradient(90deg, {p.rep} 0 50%, {p.dem} 50% 100%)"></i>{p.label}
+          </button>
+        {/each}
+      </div>
     </div>
     <div class="group">
       <div class="label row"><span>Opacity</span><span class="faint tabular">{Math.round(app.opacity * 100)}%</span></div>
@@ -82,6 +112,7 @@
   .seg button { flex: 1; background: none; border: 0; padding: 6px 4px; border-radius: 7px; font-size: 12.5px; color: var(--muted); font-weight: 500; white-space: nowrap; }
   .seg button:hover { color: var(--text); }
   .seg button.on { background: rgba(122, 162, 255, 0.2); color: #fff; box-shadow: 0 0 0 1px rgba(122,162,255,.35) inset; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 5px; vertical-align: -2px; }
   .toggles { display: flex; gap: 12px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
   .toggles label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
   input[type='checkbox'] { accent-color: var(--accent); }

@@ -3,6 +3,7 @@ dist/
 .cache/
 public/tiles/
 public/data/us_*.json
+public/data/us2026*.json
 public/data/countries_meta.json
 public/data/subnational/
 *.pmtiles

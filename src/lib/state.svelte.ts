@@ -1,4 +1,5 @@
-import type { Basemap, Kind, Mode, Selection } from './types';
+import type { Basemap, Kind, Mode, Selection, USView } from './types';
+import type { PaletteName } from './colors';
 
 export interface HoverInfo {
   x: number;
@@ -11,6 +12,9 @@ export interface HoverInfo {
 
 export const app = $state({
   mode: 'margin' as Mode,
+  us: 'house26' as USView,
+  palette: 'modern' as PaletteName,
+  flips: true,
   kind: 'primary' as Kind,
   basemap: 'dark' as Basemap,
   terrain: false,

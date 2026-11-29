@@ -1,32 +1,80 @@
 import type { ExpressionSpecification } from 'maplibre-gl';
 
-// Diverging partisan palette (negative = Republican lead, positive = Democratic lead).
-export const MARGIN_STOPS: [number, string][] = [
-  [-0.6, '#7f0d12'],
-  [-0.4, '#b3202a'],
-  [-0.2, '#dd5a4f'],
-  [-0.08, '#f09a86'],
-  [-0.01, '#f6d3c9'],
-  [0, '#ece6ee'],
-  [0.01, '#cfdcf3'],
-  [0.08, '#8fb3e8'],
-  [0.2, '#4f84d6'],
-  [0.4, '#2154b0'],
-  [0.6, '#0f2f78'],
-];
+// Partisan palettes. Negative = Republican lead, positive = Democratic lead.
+// Values are `let` exports so importers see the active palette (ES live bindings); setPalette() swaps them.
+export type PaletteName = 'modern' | 'classic' | 'colorblind';
 
-// Swing (change in D-R margin). Negative = shift toward Republicans.
-export const SWING_STOPS: [number, string][] = [
-  [-0.15, '#a3161f'],
-  [-0.08, '#d9534a'],
-  [-0.03, '#f2a08f'],
-  [-0.005, '#f7dcd5'],
-  [0, '#eeeeee'],
-  [0.005, '#d8e3f5'],
-  [0.03, '#93b4e6'],
-  [0.08, '#4a7fd3'],
-  [0.15, '#173f96'],
-];
+interface Palette {
+  label: string;
+  dem: string;
+  rep: string;
+  other: string;
+  margin: [number, string][];
+  swing: [number, string][];
+}
+
+export const PALETTES: Record<PaletteName, Palette> = {
+  modern: {
+    label: 'Modern',
+    dem: '#4d7dff',
+    rep: '#ff4d6a',
+    other: '#a99bd6',
+    margin: [
+      [-0.7, '#ffb8ab'], [-0.5, '#ff7d82'], [-0.3, '#ff4565'], [-0.12, '#c4304f'], [-0.03, '#6f2c48'],
+      [0, '#2f2b42'],
+      [0.03, '#2f3f7c'], [0.12, '#2f5bd2'], [0.3, '#3f7dff'], [0.5, '#66a3ff'], [0.7, '#a6c9ff'],
+    ],
+    swing: [
+      [-0.15, '#ff7d82'], [-0.08, '#e23f5e'], [-0.03, '#8e2f4c'], [-0.005, '#3d2e44'], [0, '#2f2b42'],
+      [0.005, '#2f3557'], [0.03, '#2f4f9e'], [0.08, '#3f7dff'], [0.15, '#8ab8ff'],
+    ],
+  },
+  classic: {
+    label: 'Classic',
+    dem: '#2f6bd6',
+    rep: '#d8343d',
+    other: '#9a8fb0',
+    margin: [
+      [-0.6, '#7f0d12'], [-0.4, '#b3202a'], [-0.2, '#dd5a4f'], [-0.08, '#f09a86'], [-0.01, '#f6d3c9'],
+      [0, '#ece6ee'],
+      [0.01, '#cfdcf3'], [0.08, '#8fb3e8'], [0.2, '#4f84d6'], [0.4, '#2154b0'], [0.6, '#0f2f78'],
+    ],
+    swing: [
+      [-0.15, '#a3161f'], [-0.08, '#d9534a'], [-0.03, '#f2a08f'], [-0.005, '#f7dcd5'], [0, '#eeeeee'],
+      [0.005, '#d8e3f5'], [0.03, '#93b4e6'], [0.08, '#4a7fd3'], [0.15, '#173f96'],
+    ],
+  },
+  colorblind: {
+    label: 'Colorblind-safe',
+    dem: '#7b6cc4',
+    rep: '#e8892a',
+    other: '#9aa0a6',
+    margin: [
+      [-0.6, '#7f3b08'], [-0.4, '#b35806'], [-0.2, '#e08214'], [-0.08, '#fdb863'], [-0.01, '#fee0b6'],
+      [0, '#f2efe9'],
+      [0.01, '#d8daeb'], [0.08, '#b2abd2'], [0.2, '#8073ac'], [0.4, '#542788'], [0.6, '#2d004b'],
+    ],
+    swing: [
+      [-0.15, '#b35806'], [-0.08, '#e08214'], [-0.03, '#fdb863'], [-0.005, '#fee0b6'], [0, '#f2efe9'],
+      [0.005, '#d8daeb'], [0.03, '#b2abd2'], [0.08, '#8073ac'], [0.15, '#542788'],
+    ],
+  },
+};
+
+export let MARGIN_STOPS = PALETTES.modern.margin;
+export let SWING_STOPS = PALETTES.modern.swing;
+export let DEM = PALETTES.modern.dem;
+export let REP = PALETTES.modern.rep;
+export let OTHER = PALETTES.modern.other;
+
+export function setPalette(name: PaletteName) {
+  const p = PALETTES[name] ?? PALETTES.modern;
+  MARGIN_STOPS = p.margin;
+  SWING_STOPS = p.swing;
+  DEM = p.dem;
+  REP = p.rep;
+  OTHER = p.other;
+}
 
 export const TURNOUT_STOPS: [number, string][] = [
   [20, '#2b1a4a'],
@@ -47,7 +95,7 @@ export const DENSITY_STOPS: [number, string][] = [
   [5000, '#e8f6a0'],
 ];
 
-export const NO_DATA = '#3e4452';
+export const NO_DATA = '#575c69';
 
 export function interp(input: ExpressionSpecification, stops: [number, string][]): ExpressionSpecification {
   const flat: (number | string)[] = [];
@@ -102,9 +150,8 @@ export function winnerShade(color: string | undefined, marginPts: number | null 
   return mix('#e6e3ea', c, 0.35 + 0.65 * t);
 }
 
-export const DEM = '#2f6bd6';
-export const REP = '#d8343d';
-export const OTHER = '#9a8fb0';
+
+export const partyColor = (p: string | null | undefined) => (p === 'D' ? DEM : p === 'R' ? REP : OTHER);
 
 export function usMarginColor(dem: number, rep: number, tot: number): string {
   if (!tot) return NO_DATA;

@@ -112,7 +112,33 @@ export type Selection =
   | { type: 'state'; st: string }
   | { type: 'county'; unit: USUnit }
   | { type: 'precinct'; p: Precinct; st?: string }
-  | { type: 'region'; country: string; layer: string; props: Record<string, unknown> };
+  | { type: 'region'; country: string; layer: string; props: Record<string, unknown> }
+  | { type: 'race'; race: 'house' | 'senate' | 'gov'; props: RaceProps };
+
+export type USView = 'house26' | 'senate26' | 'gov26' | 'pres24';
+
+export interface RaceProps {
+  id?: string;
+  st: string;
+  name: string;
+  w: string;
+  win?: string;
+  wp?: number;
+  ru?: string;
+  rup?: number;
+  rp?: string;
+  d?: number;
+  r?: number;
+  m?: number;
+  unc?: number;
+  flip?: number;
+  note?: string;
+  cands?: string;
+  inc?: string;
+  pvi?: string;
+  race?: number;
+  special?: number;
+}
 
 export type Mode = 'margin' | 'turnout' | 'swing' | 'density';
 export type Kind = 'primary' | 'exec' | 'leg';

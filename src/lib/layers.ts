@@ -3,7 +3,7 @@ import {
   DEM, DENSITY_STOPS, MARGIN_STOPS, NO_DATA, REP, SWING_STOPS, TURNOUT_STOPS, interp, rampColor, winnerShade,
 } from './colors';
 import { data } from './data';
-import type { Country, Election, Kind, Mode } from './types';
+import type { Country, Election, Kind, Mode, USView } from './types';
 
 type E = ExpressionSpecification;
 
@@ -30,11 +30,12 @@ export function countryColor(c: Country | undefined, mode: Mode, kind: Kind): st
   return NO_DATA;
 }
 
-function worldColorExpr(mode: Mode, kind: Kind): E {
+function worldColorExpr(mode: Mode, kind: Kind, us: USView): E {
   const pairs: string[] = [];
   const world = data.world?.countries ?? {};
   for (const code of Object.keys(data.meta)) {
-    pairs.push(code, countryColor(world[code], mode, kind));
+    const k: Kind = code === 'USA' ? (us === 'pres24' ? 'exec' : 'leg') : kind;
+    pairs.push(code, countryColor(world[code], mode, k));
   }
   if (!pairs.length) return NO_DATA as unknown as E;
   return ['match', ['get', 'a3'], ...pairs, NO_DATA] as unknown as E;
@@ -54,6 +55,18 @@ function usColor(mode: Mode, level: 'state' | 'county' | 'precinct'): E {
   return ['case', ['>', g('tot'), 0], interp(usMargin, MARGIN_STOPS), NO_DATA] as E;
 }
 
+/** 2026 race colour: margin from D/R shares when known, winner-only otherwise. */
+function raceColor(): E {
+  const d = g('d');
+  const r = g('r');
+  return ['case',
+    ['==', ['get', 'w'], 'U'], '#6f7383',
+    ['all', ['has', 'd'], ['has', 'r'], ['>', ['+', d, r], 0]], interp(['/', ['-', d, r], 100] as E, MARGIN_STOPS),
+    ['==', ['get', 'w'], 'D'], rampColor(MARGIN_STOPS, 0.15),
+    ['==', ['get', 'w'], 'R'], rampColor(MARGIN_STOPS, -0.15),
+    '#b9a3e3'] as unknown as E;
+}
+
 const hoverOp = (on: number, off = 0): E =>
   ['case', ['boolean', ['feature-state', 'sel'], false], on, ['boolean', ['feature-state', 'hover'], false], on * 0.85, off] as E;
 
@@ -65,6 +78,9 @@ export function electionLayers(): { below: LayerSpecification[]; above: LayerSpe
     { id: 'us-counties-fill', type: 'fill', source: 'us', 'source-layer': 'counties', minzoom: 4.4, paint: { 'fill-color': NO_DATA } },
     { id: 'us-precincts-fill', type: 'fill', source: 'prec', 'source-layer': 'precincts', minzoom: 7.2, paint: { 'fill-color': NO_DATA } },
   ];
+  for (const race of ['house', 'senate', 'gov']) {
+    below.push({ id: `us26-${race}-fill`, type: 'fill', source: 'us26', 'source-layer': race, minzoom: 2, layout: { visibility: 'none' }, paint: { 'fill-color': NO_DATA } });
+  }
   for (const s of data.sub.layers) {
     below.push({ id: `sub-${s.id}-fill`, type: 'fill', source: `sub-${s.id}`, 'source-layer': 'units', minzoom: Math.max(0, s.minzoom - 0.8), paint: { 'fill-color': NO_DATA } });
   }
@@ -78,6 +94,13 @@ export function electionLayers(): { below: LayerSpecification[]; above: LayerSpe
   for (const s of data.sub.layers) {
     above.unshift({ id: `sub-${s.id}-line`, type: 'line', source: `sub-${s.id}`, 'source-layer': 'units', minzoom: s.minzoom - 0.6, paint: { 'line-color': lineColor, 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 9, 1.2], 'line-opacity': ['interpolate', ['linear'], ['zoom'], s.minzoom - 0.6, 0, s.minzoom + 0.2, 0.7] } });
     above.push({ id: `sub-${s.id}-hover`, type: 'line', source: `sub-${s.id}`, 'source-layer': 'units', minzoom: s.minzoom - 0.6, paint: { 'line-color': '#fff', 'line-width': 2.5, 'line-opacity': hoverOp(1) } });
+  }
+  for (const race of ['house', 'senate', 'gov']) {
+    above.push(
+      { id: `us26-${race}-line`, type: 'line', source: 'us26', 'source-layer': race, minzoom: 2.4, layout: { visibility: 'none' }, paint: { 'line-color': 'rgba(255,255,255,0.55)', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.4, 7, 1.2, 11, 2] } },
+      { id: `us26-${race}-hover`, type: 'line', source: 'us26', 'source-layer': race, minzoom: 2, layout: { visibility: 'none' }, paint: { 'line-color': '#ffffff', 'line-width': 2.6, 'line-opacity': hoverOp(1) } },
+      { id: `us26-${race}-flip`, type: 'line', source: 'us26', 'source-layer': race, minzoom: 2.4, filter: ['==', ['get', 'flip'], 1], layout: { visibility: 'none', 'line-join': 'round' }, paint: { 'line-color': '#ffd166', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.2, 8, 2.6], 'line-opacity': 0.95 } },
+    );
   }
   above.push(
     // 3D extrusions (off by default)
@@ -116,6 +139,14 @@ export function electionLayers(): { below: LayerSpecification[]; above: LayerSpe
       paint: { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,0.65)', 'text-halo-width': 1.3 },
     },
     {
+      id: 'us26-house-labels', type: 'symbol', source: 'us26', 'source-layer': 'house_points', minzoom: 5.2, layout: {
+        visibility: 'none',
+        'text-field': ['format', ['get', 'id'], { 'font-scale': 0.85 }, '\n', {}, ['case', ['has', 'm'], ['concat', ['get', 'w'], '+', ['number-format', ['get', 'm'], { 'max-fraction-digits': 0 }]], ['get', 'w']], {}],
+        'text-font': ['Noto Sans Bold'], 'text-size': 11,
+      },
+      paint: { 'text-color': '#fff', 'text-halo-color': 'rgba(0,0,0,0.65)', 'text-halo-width': 1.3 },
+    },
+    {
       id: 'us-county-labels', type: 'symbol', source: 'us', 'source-layer': 'county_points', minzoom: 6.6, maxzoom: 9,
       layout: {
         'text-field': ['format', ['get', 'name'], { 'font-scale': 0.8 }, '\n', {}, ['concat', ['case', ['>', g('dem'), g('rep')], 'D+', 'R+'], ['number-format', ['*', 100, ['abs', usMargin]], { 'max-fraction-digits': 0 }]], {}],
@@ -128,10 +159,11 @@ export function electionLayers(): { below: LayerSpecification[]; above: LayerSpe
 }
 
 /** Push the current app state (mode, kind, opacity, toggles) into the map's paint properties. */
-export function applyState(map: MLMap, s: { mode: Mode; kind: Kind; opacity: number; extrude: boolean; bubbles: boolean }) {
+export function applyState(map: MLMap, s: { mode: Mode; kind: Kind; opacity: number; extrude: boolean; bubbles: boolean; us: USView; flips: boolean }) {
   const op = s.opacity;
+  const pres = s.us === 'pres24';
   const usVisible = s.mode !== 'turnout';
-  const worldColors = worldColorExpr(s.mode, s.kind);
+  const worldColors = worldColorExpr(s.mode, s.kind, s.us);
   const isUS: E = ['==', ['get', 'a3'], 'USA'] as E;
   const subCodes = data.sub.layers.map((l) => l.country);
   const firstSubZoom: Record<string, number> = {};
@@ -197,4 +229,24 @@ export function applyState(map: MLMap, s: { mode: Mode; kind: Kind; opacity: num
   }
   vis('us-state-bubbles', s.bubbles && usVisible);
   vis('us-county-bubbles', s.bubbles && usVisible);
+  for (const id of ['us-state-bubbles', 'us-county-bubbles']) set(id, 'circle-color', ['case', ['>', g('dem'), g('rep')], DEM, REP]);
+
+  // 2026 midterms: replace the presidential layers entirely
+  const race = s.us === 'house26' ? 'house' : s.us === 'senate26' ? 'senate' : s.us === 'gov26' ? 'gov' : null;
+  for (const r of ['house', 'senate', 'gov']) {
+    const on = usVisible && race === r;
+    for (const suffix of ['fill', 'line', 'hover']) vis(`us26-${r}-${suffix}`, on);
+    vis(`us26-${r}-flip`, on && s.flips);
+    if (on) {
+      set(`us26-${r}-fill`, 'fill-color', r === 'house' ? raceColor() : ['case', ['==', ['get', 'race'], 1], raceColor(), NO_DATA]);
+      set(`us26-${r}-fill`, 'fill-opacity', ['interpolate', ['linear'], ['zoom'], Z.stateIn[0], 0, Z.stateIn[1],
+        r === 'house' ? op : ['case', ['==', ['get', 'race'], 1], op, op * 0.35], 12, op * 0.8]);
+    }
+  }
+  vis('us26-house-labels', usVisible && race === 'house');
+  if (race) {
+    for (const id of ['us-states-fill', 'us-counties-fill', 'us-precincts-fill']) set(id, 'fill-opacity', 0);
+    for (const id of ['us-counties-line', 'us-precincts-line', 'us-state-labels', 'us-county-labels', 'us-state-bubbles',
+      'us-county-bubbles', 'us-counties-3d', 'us-precincts-3d']) vis(id, false);
+  }
 }
