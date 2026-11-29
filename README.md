@@ -1,6 +1,6 @@
 # Electosphere
 
-A zoomable globe of election results. Every country shows its most recent national election. In the United States you can keep zooming, from states to counties to about 164,000 precincts from the 2024 presidential race. Canada, the United Kingdom, Germany and Australia break down by electoral district too.
+A zoomable globe of election results. Every country shows its most recent national election. In the United States you can keep zooming, from states to counties to about 164,000 precincts from the 2024 presidential race. Seven more countries break down further: Canada, the United Kingdom, Germany, Australia and India by electoral district, Brazil by municipality, and Mexico by state.
 
 It's a static site. Boundaries are packed into [PMTiles](https://protomaps.com/docs/pmtiles) archives that the browser reads with HTTP range requests, so GitHub Pages can host the whole thing.
 
@@ -24,10 +24,13 @@ Click anything for details: candidate photos, full results, a seat chart for par
 | UK, 2024 constituencies | [UK Parliament election results](https://electionresults.parliament.uk), ONS boundaries | Open Parliament Licence, OGL v3 |
 | Germany, 2025 constituencies | Die Bundeswahlleiterin | dl-de/by-2-0 |
 | Australia, 2025 divisions | Australian Electoral Commission | CC BY 4.0 |
+| Brazil, 2026 runoff by municipality | TSE open data, IBGE boundaries, [TSE–IBGE code crosswalk](https://github.com/betafcc/Municipios-Brasileiros-TSE) | open data |
+| Mexico, 2024 presidential by state | INE cómputos distritales (polling-station level, summed), Natural Earth states | open data |
+| India, 2024 Lok Sabha by constituency | Wikipedia member list as of July 2024 (winner only), [DataMeet](https://github.com/datameet/maps) boundaries | CC BY-SA, CC BY 2.5 IN |
 | Countries | Natural Earth | public domain |
 | Basemap | OpenFreeMap / OpenStreetMap, Esri World Imagery, AWS Terrain Tiles | various |
 
-Alaska doesn't publish usable precinct results, so it's shown by state house district. Wikipedia infoboxes list the main candidates and parties, not all of them, so shares may not add to 100.
+Alaska doesn't publish usable precinct results, so it's shown by state house district. India's boundaries predate Assam's 2023 redrawing, so four Assam seats are missing, and India shows the winning party only, without vote shares. Wikipedia infoboxes list the main candidates and parties, not all of them, so shares may not add to 100.
 
 ## Running it
 

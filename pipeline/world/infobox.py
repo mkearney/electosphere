@@ -127,6 +127,7 @@ NAMED = {"red": "#d62728", "blue": "#1f77b4", "green": "#2ca02c", "orange": "#ff
 def parse_color(s):
     if not s:
         return None
+    s = s.replace("&#35;", "#")
     m = HEX.search(s)
     if m:
         h = m.group(1)

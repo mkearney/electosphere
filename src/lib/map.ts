@@ -92,6 +92,8 @@ export async function createMap(container: HTMLElement) {
   map.on('load', () => {
     app.ready = true;
     app.zoom = map.getZoom();
+    const c0 = map.getCenter();
+    app.center = [c0.lng, c0.lat];
     // start with the attribution collapsed to its (i) button
     container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
     if (start?.sel) restoreSelection(start.sel);
@@ -278,12 +280,17 @@ function hoverInfo(h: Hit): Omit<HoverInfo, 'x' | 'y'> | null {
   if (h.level === 'region') {
     const meta = data.sub.layers.find((l) => l.id === h.sub);
     const lines: HoverInfo['lines'] = [];
-    const top = (p.top as string | undefined)?.split('|') ?? [];
+    const top = (p.top as string | undefined)?.split('|').filter(Boolean) ?? [];
     for (const item of top.slice(0, 3)) {
       const [k, v] = item.split(':');
       const party = meta?.parties[k];
       lines.push({ label: party?.name ?? k, value: `${Number(v).toFixed(1)}%`, color: party?.color });
     }
+    if (!lines.length && p.w) {
+      const party = meta?.parties[p.w as string];
+      lines.push({ label: party?.name ?? String(p.w), value: 'won', color: party?.color });
+    }
+    if (p.cand) lines.push({ label: String(p.cand), value: '' });
     if (p.to) lines.push({ label: 'Turnout', value: `${Number(p.to).toFixed(1)}%` });
     return { title: p.name as string, subtitle: meta ? `${meta.unit} · ${meta.election}` : '', lines };
   }

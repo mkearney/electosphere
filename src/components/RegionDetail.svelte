@@ -31,6 +31,10 @@
   <div class="winner"><span class="faint small">{p.cl ?? 'Elected'}</span><b>{p.cand}</b>{#if !p.cl}<span class="muted small">{meta?.parties[p.w as string]?.name ?? p.w}</span>{/if}</div>
 {/if}
 
+{#if !rows.length && p.w}
+  <div class="winner"><span class="faint small">Winning party</span><b><i class="dot" style:background={meta?.parties[p.w as string]?.color}></i> {meta?.parties[p.w as string]?.name ?? p.w}</b></div>
+{/if}
+
 <ul class="bars">
   {#each rows as r, i}
     <li>
